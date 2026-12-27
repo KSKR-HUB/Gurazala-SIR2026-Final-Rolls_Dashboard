@@ -718,6 +718,54 @@
       const stacked = state.ageChartMode === 'stacked';
       const ctxAge = document.getElementById('chartAgeGender').getContext('2d');
       if (charts.ageGender) charts.ageGender.destroy();
+      const barValueLabelsPlugin = {
+        id: 'barValueLabels',
+        afterDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const isStacked = chart.options.scales?.x?.stacked;
+          ctx.save();
+          ctx.font = '600 10.5px Inter, -apple-system, BlinkMacSystemFont, sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'bottom';
+
+          if (isStacked) {
+            const count = chart.data.labels.length;
+            for (let i = 0; i < count; i++) {
+              let sum = 0;
+              let topY = Infinity;
+              let barX = null;
+              chart.data.datasets.forEach((ds, dsIdx) => {
+                const meta = chart.getDatasetMeta(dsIdx);
+                if (meta.hidden) return;
+                const val = Number(ds.data[i] || 0);
+                sum += val;
+                const el = meta.data[i];
+                if (el && val > 0) {
+                  if (el.y < topY) topY = el.y;
+                  barX = el.x;
+                }
+              });
+              if (barX !== null && sum > 0) {
+                ctx.fillStyle = '#1c2420';
+                ctx.fillText(fmt(sum), barX, topY - 4);
+              }
+            }
+          } else {
+            chart.data.datasets.forEach((ds, dsIdx) => {
+              const meta = chart.getDatasetMeta(dsIdx);
+              if (meta.hidden) return;
+              meta.data.forEach((bar, i) => {
+                const val = Number(ds.data[i] || 0);
+                if (val <= 0) return;
+                ctx.fillStyle = dsIdx === 0 ? '#1b553a' : dsIdx === 1 ? '#3a628d' : '#8f691e';
+                ctx.fillText(fmt(val), bar.x, bar.y - 4);
+              });
+            });
+          }
+          ctx.restore();
+        }
+      };
+
       charts.ageGender = new Chart(ctxAge, {
         type: 'bar',
         data: {
@@ -728,9 +776,11 @@
             { label: 'Other (ఇతరులు)', data: agg.oAge.slice(0, 5), backgroundColor: '#c89c46', borderRadius: 6 }
           ]
         },
+        plugins: [barValueLabelsPlugin],
         options: {
           responsive: true,
           maintainAspectRatio: false,
+          layout: { padding: { top: 20 } },
           interaction: { mode: 'index', intersect: false },
           plugins: {
             legend: { position: 'top', labels: { boxWidth: 12, font: { size: 11 }, color: '#3f4a43' } },
@@ -738,7 +788,7 @@
           },
           scales: {
             x: { stacked, grid: { display: false }, ticks: { color: '#4c5650' } },
-            y: { stacked, beginAtZero: true, grid: { color: '#efede6' }, ticks: { color: '#4c5650', callback: v => v >= 1000 ? (v / 1000) + 'k' : v } }
+            y: { stacked, beginAtZero: true, grace: '12%', grid: { color: '#efede6' }, ticks: { color: '#4c5650', callback: v => v >= 1000 ? (v / 1000) + 'k' : v } }
           }
         }
       });
